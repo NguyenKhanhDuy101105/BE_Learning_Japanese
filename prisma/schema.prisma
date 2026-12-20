@@ -6,3 +6,186 @@ datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
+
+model Verb {
+  id               Int      @id @default(autoincrement())
+  level            String   // N5, N4
+  lesson           String   // Bài 4, Bài 5...
+  group            Int      // 1, 2, 3
+  masu             String   // Thể lịch sự (~ます)
+  reading          String   // Cách đọc Hiragana của thể ~ます
+  dictionary       String   // Thể từ điển (~る)
+  nai              String   // Thể phủ định (~ない)
+  te               String   // Thể Te (~て)
+  ta               String   // Thể quá khứ (~た)
+  potential        String?  // Thể khả năng (có thể là "—" nên để nullable)
+  volitional       String?  // Thể ý chí (~おう/よう)
+  imperative       String?  // Thể mệnh lệnh
+  prohibitive      String?  // Thể cấm chỉ
+  conditional      String?  // Thể điều kiện (~ば)
+  passive          String?  // Thể bị động
+  causative        String?  // Thể sai khiến
+  causativePassive String?  // Thể sai khiến bị động
+  meaning          String   // Nghĩa tiếng Việt
+  particle         String?  // Trợ từ đi kèm
+  createdAt        DateTime @default(now())
+
+  @@index([level])
+  @@index([group])
+}
+
+model Vocabulary {
+  id             Int      @id @default(autoincrement())
+  level          String   // N5, N4
+  lesson         Int      // 1 -> 50
+  topic          String   // Chủ đề bài học (VD: "Bài 1: Giới thiệu bản thân")
+  word           String   // Từ vựng (Kanji / Kana)
+  reading        String   // Cách đọc (Hiragana / Katakana)
+  hanViet        String?  // Âm Hán Việt
+  partOfSpeech   String?  // Từ loại (Danh từ, Động từ, Tính từ...)
+  meaning        String   // Nghĩa tiếng Việt
+  exampleJp      String?  // Câu ví dụ tiếng Nhật
+  exampleReading String?  // Cách đọc Hiragana câu ví dụ (tùy chọn)
+  exampleMeaning String?  // Nghĩa tiếng Việt câu ví dụ
+  createdAt      DateTime @default(now())
+
+  savedVocabularies SavedVocabulary[]
+  vocabProgresses   UserVocabProgress[]
+
+  @@index([lesson])
+  @@index([level])
+}
+
+enum GrammarExerciseType {
+  CUE_WRITING
+  REORDER
+  TRANSLATE_VI_JP
+  TRANSLATE_JP_VI
+}
+
+model GrammarPoint {
+  id           Int      @id @default(autoincrement())
+  lesson       Int
+  level        String   // "N5" | "N4"
+  order        Int
+  pattern      String
+  meaning      String
+  formula      String?
+  explanation  String?  @db.Text
+  breakdown    Json?    // [{ col1, col2, col3 }]
+  dialogues    Json?    // [{ jp, vi }]
+  note         String?  @db.Text
+  examples     Json     // [{ jp, vi }]
+  createdAt    DateTime @default(now())
+
+  exercises    GrammarExercise[]
+
+  @@index([lesson, order])
+}
+
+model GrammarExercise {
+  id              Int                 @id @default(autoincrement())
+  lesson          Int
+  grammarPointId  Int?
+  type            GrammarExerciseType
+  prompt          String              @db.Text
+  tokens          Json?               // string[] cho dạng REORDER
+  answer          String              @db.Text
+  acceptedAnswers Json?               // string[] các biến thể đúng
+  explanation     String?             @db.Text
+  createdAt       DateTime            @default(now())
+
+  grammarPoint    GrammarPoint?       @relation(fields: [grammarPointId], references: [id], onDelete: SetNull)
+
+  @@index([lesson, type])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum VocabMemoryStatus {
+  UNLEARNED
+  LEARNING
+  MASTERED
+}
+
+model User {
+  id                Int               @id @default(autoincrement())
+  email             String            @unique
+  passwordHash      String
+  fullName          String
+  role              Role              @default(USER)
+  status            UserStatus        @default(ACTIVE)
+  preferredVoiceUri String?
+  lastLoginAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  savedVocabularies SavedVocabulary[]
+  vocabProgresses   UserVocabProgress[]
+  lessonProgress    LessonProgress[]
+
+  @@index([role, status])
+}
+
+model SavedVocabulary {
+  id           Int               @id @default(autoincrement())
+  userId       Int
+  vocabularyId Int?
+  vocabKey     String            // ví dụ: "minna_01_001" hoặc `vocab_${id}`
+  level        String            // "N5" | "N4"
+  lesson       Int               // 1 -> 50
+  word         String
+  reading      String
+  meaning      String
+  status       VocabMemoryStatus @default(UNLEARNED)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @default(now()) @updatedAt
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary   Vocabulary?       @relation(fields: [vocabularyId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, vocabKey])
+  @@index([userId, level])
+  @@index([vocabularyId])
+}
+
+model UserVocabProgress {
+  id           Int               @id @default(autoincrement())
+  userId       Int
+  vocabularyId Int
+  level        String            // "N5" | "N4"
+  lesson       Int               // 1 -> 50
+  status       VocabMemoryStatus @default(UNLEARNED)
+  updatedAt    DateTime          @updatedAt
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary   Vocabulary        @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabularyId])
+  @@index([userId, level, lesson])
+}
+
+model LessonProgress {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  level          String   // "N5" | "N4"
+  lesson         Int      // 1 -> 50
+  completedWords Int      @default(0)
+  totalWords     Int      @default(0)
+  progressPct    Decimal  @default(0.00) @db.Decimal(5, 2)
+  isCompleted    Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, level, lesson])
+  @@index([userId, level])
+}

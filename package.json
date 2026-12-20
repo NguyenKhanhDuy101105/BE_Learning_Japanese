@@ -14,6 +14,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@prisma/client": "^6.19.3",
     "@prisma/orm-family-sql": "^8.0.0-rc.28",
     "@prisma/orm-framework": "^8.0.0-rc.28",
@@ -26,7 +27,10 @@
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
     "temporal-polyfill": "^1.0.9",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

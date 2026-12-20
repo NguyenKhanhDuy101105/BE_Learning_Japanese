@@ -1,0 +1,23 @@
+import { Router } from "express";
+import authRoutes from "./auth.routes";
+import userRoutes from "./user.routes";
+import adminRoutes from "./admin.routes";
+import verbRoutes from "../modules/verb/verb.route";
+import vocabRoutes from "../modules/vocab/vocab.route";
+import grammarRoutes from "../modules/grammar/grammar.routes";
+
+const router = Router();
+
+router.get("/health", (_req, res) => res.json({ ok: true }));
+
+// Route công khai
+router.use("/verbs", verbRoutes);
+router.use("/vocab", vocabRoutes);
+router.use("/grammar", grammarRoutes);
+
+// Route xác thực & phân quyền
+router.use("/auth", authRoutes);
+router.use("/me", userRoutes);
+router.use("/admin", adminRoutes);
+
+export default router;
