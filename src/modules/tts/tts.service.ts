@@ -4,15 +4,7 @@ import os from "os";
 import path from "path";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 
-export type TtsVoicePreset =
-  | "nanami"
-  | "ayumi"
-  | "haruka"
-  | "sayaka"
-  | "keita"
-  | "ichiro"
-  | "google"
-  | "default";
+export type TtsVoicePreset = "nanami" | "ayumi" | "keita" | "default";
 
 export interface SynthesizeTtsInput {
   text: string;
@@ -28,7 +20,6 @@ export interface SynthesizeTtsResult {
 }
 
 interface EdgeVoiceProfile {
-  engine: "edge" | "google";
   edgeVoice: string;
   pitch: string;
   rateOffset: number;
@@ -36,59 +27,30 @@ interface EdgeVoiceProfile {
 }
 
 const VOICE_PROFILES: Record<TtsVoicePreset, EdgeVoiceProfile> = {
+  // Nữ trẻ tự nhiên (chuẩn mặc định)
   nanami: {
-    engine: "edge",
     edgeVoice: "ja-JP-NanamiNeural",
     pitch: "+2Hz",
     rateOffset: 0,
     googleSpeedBias: 0,
   },
+  // Nữ nhẹ nhàng, điềm tĩnh
   ayumi: {
-    engine: "edge",
     edgeVoice: "ja-JP-AoiNeural",
     pitch: "-2Hz",
     rateOffset: -0.06,
     googleSpeedBias: -0.1,
   },
-  haruka: {
-    engine: "edge",
-    edgeVoice: "ja-JP-MayuNeural",
-    pitch: "+0Hz",
-    rateOffset: -0.02,
-    googleSpeedBias: -0.05,
-  },
-  sayaka: {
-    engine: "edge",
-    edgeVoice: "ja-JP-ShioriNeural",
-    pitch: "+8Hz",
-    rateOffset: 0.05,
-    googleSpeedBias: 0.1,
-  },
+  // Nam trẻ, trầm ấm
   keita: {
-    engine: "edge",
     edgeVoice: "ja-JP-KeitaNeural",
     pitch: "-4Hz",
     rateOffset: 0,
     googleSpeedBias: -0.08,
   },
-  ichiro: {
-    engine: "edge",
-    edgeVoice: "ja-JP-DaichiNeural",
-    pitch: "-10Hz",
-    rateOffset: -0.04,
-    googleSpeedBias: -0.12,
-  },
-  google: {
-    engine: "google",
-    edgeVoice: "ja-JP-NaokiNeural",
-    pitch: "+0Hz",
-    rateOffset: 0,
-    googleSpeedBias: 0,
-  },
   default: {
-    engine: "edge",
     edgeVoice: "ja-JP-NanamiNeural",
-    pitch: "+0Hz",
+    pitch: "+2Hz",
     rateOffset: 0,
     googleSpeedBias: 0,
   },
@@ -100,13 +62,9 @@ const CHUNK_MAX_LENGTH = 150;
 
 function normalizeVoice(rawVoice?: string): TtsVoicePreset {
   const v = (rawVoice || "").toLowerCase();
-  if (v.includes("nanami")) return "nanami";
-  if (v.includes("ayumi")) return "ayumi";
-  if (v.includes("haruka")) return "haruka";
-  if (v.includes("sayaka")) return "sayaka";
+  if (v.includes("ayumi") || v.includes("aoi")) return "ayumi";
   if (v.includes("keita")) return "keita";
-  if (v.includes("ichiro")) return "ichiro";
-  if (v.includes("google")) return "google";
+  if (v.includes("nanami")) return "nanami";
   return "default";
 }
 
@@ -290,7 +248,7 @@ export async function synthesizeJapaneseAudio(
   const cacheKey = crypto
     .createHash("sha256")
     .update(
-      `v3|${profile.engine}|${profile.edgeVoice}|${profile.pitch}|${voice}|${rate}|${text}`,
+      `v4|edge|${profile.edgeVoice}|${profile.pitch}|${voice}|${rate}|${text}`,
     )
     .digest("hex");
   const cacheFilePath = path.join(CACHE_DIR, `${cacheKey}.mp3`);
@@ -301,26 +259,10 @@ export async function synthesizeJapaneseAudio(
       buffer: cachedBuffer,
       contentType: "audio/mpeg",
       cacheHit: true,
-      engineUsed: profile.engine === "google" ? "google-fallback" : "edge",
+      engineUsed: "edge",
     };
   } catch {
     // Cache miss -> sinh mới
-  }
-
-  if (profile.engine === "google") {
-    const mergedBuffer = await synthesizeWithGoogleFallback(
-      text,
-      rate,
-      profile.googleSpeedBias,
-    );
-    await fs.mkdir(CACHE_DIR, { recursive: true });
-    await fs.writeFile(cacheFilePath, mergedBuffer).catch(() => {});
-    return {
-      buffer: mergedBuffer,
-      contentType: "audio/mpeg",
-      cacheHit: false,
-      engineUsed: "google-fallback",
-    };
   }
 
   try {
@@ -335,7 +277,6 @@ export async function synthesizeJapaneseAudio(
     };
   } catch (err) {
     console.warn(`[TTS] Edge TTS failed for voice=${voice}:`, err);
-    // Không ghi đè file cache v3 của edge bằng audio fallback
     const fallbackBuffer = await synthesizeWithGoogleFallback(
       text,
       rate,
