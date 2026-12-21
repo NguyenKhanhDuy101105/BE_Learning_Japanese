@@ -7,7 +7,9 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16, "JWT_SECRET phải từ 16 ký tự trở lên"),
   JWT_EXPIRES_IN: z.string().default("7d"),
   GEMINI_API_KEY: z.string().optional(),
-  FRONTEND_URL: z.string().default("http://localhost:3000"),
+  FRONTEND_URL: z
+    .string()
+    .default("https://fe-learning-japanese-6orc-2xhz4dcaj.vercel.app"),
 });
 
 const parsed = envSchema.safeParse(process.env);

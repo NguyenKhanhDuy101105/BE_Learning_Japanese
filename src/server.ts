@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
+import type { CorsOptions } from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { env } from "./config/env";
@@ -11,17 +12,32 @@ import apiRouter from "./routes/index.router";
 const app = express();
 const PORT = env.PORT || 8080;
 
+const allowedOrigins = env.FRONTEND_URL.split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+const corsOptions: CorsOptions = {
+  origin: (origin, callback) => {
+    // Cho phép request không có Origin (Postman, curl, healthcheck) hoặc nằm trong whitelist
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error(`Origin ${origin} không được phép bởi CORS`));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
 app.use(
   helmet({
     contentSecurityPolicy: false, // Tránh chặn giao diện Swagger UI
+    crossOriginResourcePolicy: false,
   }),
 );
-app.use(
-  cors({
-    origin: env.FRONTEND_URL.split(",").map((origin) => origin.trim()),
-    credentials: true,
-  }),
-);
+app.use(cors(corsOptions));
+app.options("/{*splat}", cors(corsOptions));
 app.use(express.json());
 
 // Giao diện Swagger UI
