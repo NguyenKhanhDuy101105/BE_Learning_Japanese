@@ -6,6 +6,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "Thiếu DATABASE_URL"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET phải từ 16 ký tự trở lên"),
   JWT_EXPIRES_IN: z.string().default("7d"),
+  GEMINI_API_KEY: z.string().optional(),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
 });
 
