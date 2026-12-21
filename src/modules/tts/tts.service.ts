@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 
 export type TtsVoicePreset =
   | "nanami"
@@ -25,6 +26,71 @@ export interface SynthesizeTtsResult {
   cacheHit: boolean;
 }
 
+interface EdgeVoiceProfile {
+  engine: "edge" | "google";
+  edgeVoice: string;
+  pitch: string;
+  rateOffset: number;
+}
+
+const VOICE_PROFILES: Record<TtsVoicePreset, EdgeVoiceProfile> = {
+  // Nữ trẻ tự nhiên (chuẩn mặc định)
+  nanami: {
+    engine: "edge",
+    edgeVoice: "ja-JP-NanamiNeural",
+    pitch: "+2Hz",
+    rateOffset: 0,
+  },
+  // Nữ nhẹ nhàng, điềm tĩnh
+  ayumi: {
+    engine: "edge",
+    edgeVoice: "ja-JP-AoiNeural",
+    pitch: "-2Hz",
+    rateOffset: -0.06,
+  },
+  // Nữ rõ ràng, phát âm chuẩn mực
+  haruka: {
+    engine: "edge",
+    edgeVoice: "ja-JP-MayuNeural",
+    pitch: "+0Hz",
+    rateOffset: -0.02,
+  },
+  // Nữ trẻ trung, cao và tươi sáng
+  sayaka: {
+    engine: "edge",
+    edgeVoice: "ja-JP-ShioriNeural",
+    pitch: "+8Hz",
+    rateOffset: 0.05,
+  },
+  // Nam trẻ, trầm ấm
+  keita: {
+    engine: "edge",
+    edgeVoice: "ja-JP-KeitaNeural",
+    pitch: "-4Hz",
+    rateOffset: 0,
+  },
+  // Nam trưởng thành, chuẩn mực, chững chạc
+  ichiro: {
+    engine: "edge",
+    edgeVoice: "ja-JP-DaichiNeural",
+    pitch: "-10Hz",
+    rateOffset: -0.04,
+  },
+  // Giọng Google gốc (hoặc fallback NaokiNeural nếu cần)
+  google: {
+    engine: "google",
+    edgeVoice: "ja-JP-NaokiNeural",
+    pitch: "+0Hz",
+    rateOffset: 0,
+  },
+  default: {
+    engine: "edge",
+    edgeVoice: "ja-JP-NanamiNeural",
+    pitch: "+0Hz",
+    rateOffset: 0,
+  },
+};
+
 const CACHE_DIR = path.join(os.tmpdir(), "nihongo-tts-cache");
 const MAX_TEXT_LENGTH = 300;
 const CHUNK_MAX_LENGTH = 150;
@@ -44,6 +110,12 @@ function normalizeVoice(rawVoice?: string): TtsVoicePreset {
 function normalizeRate(rawRate?: number): number {
   if (typeof rawRate !== "number" || Number.isNaN(rawRate)) return 1;
   return Math.min(1.5, Math.max(0.5, Number(rawRate.toFixed(2))));
+}
+
+function toEdgeRatePercent(rate: number): string {
+  const clamped = Math.min(1.6, Math.max(0.5, rate));
+  const deltaPercent = Math.round((clamped - 1) * 100);
+  return deltaPercent >= 0 ? `+${deltaPercent}%` : `${deltaPercent}%`;
 }
 
 function splitJapaneseText(text: string): string[] {
@@ -75,6 +147,50 @@ function splitJapaneseText(text: string): string[] {
 
   if (current) parts.push(current);
   return parts;
+}
+
+async function synthesizeWithEdgeTts(
+  text: string,
+  profile: EdgeVoiceProfile,
+  userRate: number,
+): Promise<Buffer> {
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(
+    profile.edgeVoice,
+    OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+  );
+
+  const effectiveRate = toEdgeRatePercent(userRate + profile.rateOffset);
+  const { audioStream } = tts.toStream(text, {
+    rate: effectiveRate,
+    pitch: profile.pitch,
+  });
+
+  return await new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const timer = setTimeout(() => {
+      reject(new Error("Edge TTS timeout"));
+    }, 10000);
+
+    audioStream.on("data", (chunk: Buffer | Uint8Array) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+
+    audioStream.on("end", () => {
+      clearTimeout(timer);
+      const buffer = Buffer.concat(chunks);
+      if (buffer.length < 200) {
+        reject(new Error("Edge TTS trả về dữ liệu rỗng"));
+        return;
+      }
+      resolve(buffer);
+    });
+
+    audioStream.on("error", (err: Error) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
 }
 
 async function fetchGoogleTranslateTtsChunk(
@@ -129,6 +245,18 @@ async function fetchGoogleTranslateTtsChunk(
   }
 }
 
+async function synthesizeWithGoogleFallback(
+  text: string,
+  rate: number,
+): Promise<Buffer> {
+  const ttsspd = rate < 0.85 ? 0.55 : rate > 1.15 ? 0.95 : 0.8;
+  const chunks = splitJapaneseText(text);
+  const buffers = await Promise.all(
+    chunks.map((chunk) => fetchGoogleTranslateTtsChunk(chunk, ttsspd)),
+  );
+  return Buffer.concat(buffers);
+}
+
 export async function synthesizeJapaneseAudio(
   input: SynthesizeTtsInput,
 ): Promise<SynthesizeTtsResult> {
@@ -153,12 +281,13 @@ export async function synthesizeJapaneseAudio(
 
   const voice = normalizeVoice(input.voice);
   const rate = normalizeRate(input.rate);
-  // Tốc độ gần đúng cho endpoint TTS (0.24 - 1.0)
-  const ttsspd = rate < 0.85 ? 0.55 : rate > 1.15 ? 0.95 : 0.8;
+  const profile = VOICE_PROFILES[voice];
 
   const cacheKey = crypto
     .createHash("sha256")
-    .update(`v1|ja|${voice}|${rate}|${text}`)
+    .update(
+      `v2|${profile.engine}|${profile.edgeVoice}|${profile.pitch}|${voice}|${rate}|${text}`,
+    )
     .digest("hex");
   const cacheFilePath = path.join(CACHE_DIR, `${cacheKey}.mp3`);
 
@@ -173,11 +302,17 @@ export async function synthesizeJapaneseAudio(
     // Cache miss -> sinh mới
   }
 
-  const chunks = splitJapaneseText(text);
-  const buffers = await Promise.all(
-    chunks.map((chunk) => fetchGoogleTranslateTtsChunk(chunk, ttsspd)),
-  );
-  const mergedBuffer = Buffer.concat(buffers);
+  let mergedBuffer: Buffer;
+  if (profile.engine === "google") {
+    mergedBuffer = await synthesizeWithGoogleFallback(text, rate);
+  } else {
+    try {
+      mergedBuffer = await synthesizeWithEdgeTts(text, profile, rate);
+    } catch {
+      // Fallback sang Google nếu server bị rate-limit Edge TTS
+      mergedBuffer = await synthesizeWithGoogleFallback(text, rate);
+    }
+  }
 
   await fs.mkdir(CACHE_DIR, { recursive: true });
   await fs.writeFile(cacheFilePath, mergedBuffer).catch(() => {});
