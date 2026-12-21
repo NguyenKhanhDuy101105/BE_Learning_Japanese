@@ -24,6 +24,7 @@ export interface SynthesizeTtsResult {
   buffer: Buffer;
   contentType: string;
   cacheHit: boolean;
+  engineUsed: "edge" | "google-fallback";
 }
 
 interface EdgeVoiceProfile {
@@ -31,63 +32,65 @@ interface EdgeVoiceProfile {
   edgeVoice: string;
   pitch: string;
   rateOffset: number;
+  googleSpeedBias: number;
 }
 
 const VOICE_PROFILES: Record<TtsVoicePreset, EdgeVoiceProfile> = {
-  // Nữ trẻ tự nhiên (chuẩn mặc định)
   nanami: {
     engine: "edge",
     edgeVoice: "ja-JP-NanamiNeural",
     pitch: "+2Hz",
     rateOffset: 0,
+    googleSpeedBias: 0,
   },
-  // Nữ nhẹ nhàng, điềm tĩnh
   ayumi: {
     engine: "edge",
     edgeVoice: "ja-JP-AoiNeural",
     pitch: "-2Hz",
     rateOffset: -0.06,
+    googleSpeedBias: -0.1,
   },
-  // Nữ rõ ràng, phát âm chuẩn mực
   haruka: {
     engine: "edge",
     edgeVoice: "ja-JP-MayuNeural",
     pitch: "+0Hz",
     rateOffset: -0.02,
+    googleSpeedBias: -0.05,
   },
-  // Nữ trẻ trung, cao và tươi sáng
   sayaka: {
     engine: "edge",
     edgeVoice: "ja-JP-ShioriNeural",
     pitch: "+8Hz",
     rateOffset: 0.05,
+    googleSpeedBias: 0.1,
   },
-  // Nam trẻ, trầm ấm
   keita: {
     engine: "edge",
     edgeVoice: "ja-JP-KeitaNeural",
     pitch: "-4Hz",
     rateOffset: 0,
+    googleSpeedBias: -0.08,
   },
-  // Nam trưởng thành, chuẩn mực, chững chạc
   ichiro: {
     engine: "edge",
     edgeVoice: "ja-JP-DaichiNeural",
     pitch: "-10Hz",
     rateOffset: -0.04,
+    googleSpeedBias: -0.12,
   },
-  // Giọng Google gốc (hoặc fallback NaokiNeural nếu cần)
   google: {
     engine: "google",
     edgeVoice: "ja-JP-NaokiNeural",
     pitch: "+0Hz",
     rateOffset: 0,
+    googleSpeedBias: 0,
   },
   default: {
     engine: "edge",
     edgeVoice: "ja-JP-NanamiNeural",
     pitch: "+0Hz",
     rateOffset: 0,
+    googleSpeedBias: 0,
   },
 };
 
@@ -248,8 +251,11 @@ async function fetchGoogleTranslateTtsChunk(
 async function synthesizeWithGoogleFallback(
   text: string,
   rate: number,
+  speedBias = 0,
 ): Promise<Buffer> {
-  const ttsspd = rate < 0.85 ? 0.55 : rate > 1.15 ? 0.95 : 0.8;
+  const effectiveRate = Math.min(1.5, Math.max(0.5, rate + speedBias));
+  const ttsspd =
+    effectiveRate < 0.85 ? 0.55 : effectiveRate > 1.15 ? 0.95 : 0.8;
   const chunks = splitJapaneseText(text);
   const buffers = await Promise.all(
     chunks.map((chunk) => fetchGoogleTranslateTtsChunk(chunk, ttsspd)),
@@ -264,9 +270,7 @@ export async function synthesizeJapaneseAudio(
   if (!text) {
     const err = new Error(
       "Thiếu nội dung văn bản tiếng Nhật cần đọc.",
-    ) as Error & {
-      status?: number;
-    };
+    ) as Error & { status?: number };
     err.status = 400;
     throw err;
   }
@@ -286,7 +290,7 @@ export async function synthesizeJapaneseAudio(
   const cacheKey = crypto
     .createHash("sha256")
     .update(
-      `v2|${profile.engine}|${profile.edgeVoice}|${profile.pitch}|${voice}|${rate}|${text}`,
+      `v3|${profile.engine}|${profile.edgeVoice}|${profile.pitch}|${voice}|${rate}|${text}`,
     )
     .digest("hex");
   const cacheFilePath = path.join(CACHE_DIR, `${cacheKey}.mp3`);
@@ -297,29 +301,51 @@ export async function synthesizeJapaneseAudio(
       buffer: cachedBuffer,
       contentType: "audio/mpeg",
       cacheHit: true,
+      engineUsed: profile.engine === "google" ? "google-fallback" : "edge",
     };
   } catch {
     // Cache miss -> sinh mới
   }
 
-  let mergedBuffer: Buffer;
   if (profile.engine === "google") {
-    mergedBuffer = await synthesizeWithGoogleFallback(text, rate);
-  } else {
-    try {
-      mergedBuffer = await synthesizeWithEdgeTts(text, profile, rate);
-    } catch {
-      // Fallback sang Google nếu server bị rate-limit Edge TTS
-      mergedBuffer = await synthesizeWithGoogleFallback(text, rate);
-    }
+    const mergedBuffer = await synthesizeWithGoogleFallback(
+      text,
+      rate,
+      profile.googleSpeedBias,
+    );
+    await fs.mkdir(CACHE_DIR, { recursive: true });
+    await fs.writeFile(cacheFilePath, mergedBuffer).catch(() => {});
+    return {
+      buffer: mergedBuffer,
+      contentType: "audio/mpeg",
+      cacheHit: false,
+      engineUsed: "google-fallback",
+    };
   }
 
-  await fs.mkdir(CACHE_DIR, { recursive: true });
-  await fs.writeFile(cacheFilePath, mergedBuffer).catch(() => {});
-
-  return {
-    buffer: mergedBuffer,
-    contentType: "audio/mpeg",
-    cacheHit: false,
-  };
+  try {
+    const mergedBuffer = await synthesizeWithEdgeTts(text, profile, rate);
+    await fs.mkdir(CACHE_DIR, { recursive: true });
+    await fs.writeFile(cacheFilePath, mergedBuffer).catch(() => {});
+    return {
+      buffer: mergedBuffer,
+      contentType: "audio/mpeg",
+      cacheHit: false,
+      engineUsed: "edge",
+    };
+  } catch (err) {
+    console.warn(`[TTS] Edge TTS failed for voice=${voice}:`, err);
+    // Không ghi đè file cache v3 của edge bằng audio fallback
+    const fallbackBuffer = await synthesizeWithGoogleFallback(
+      text,
+      rate,
+      profile.googleSpeedBias,
+    );
+    return {
+      buffer: fallbackBuffer,
+      contentType: "audio/mpeg",
+      cacheHit: false,
+      engineUsed: "google-fallback",
+    };
+  }
 }
