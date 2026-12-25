@@ -9,25 +9,25 @@ datasource db {
 
 model Verb {
   id               Int      @id @default(autoincrement())
-  level            String   // N5, N4
-  lesson           String   // Bài 4, Bài 5...
-  group            Int      // 1, 2, 3
-  masu             String   // Thể lịch sự (~ます)
-  reading          String   // Cách đọc Hiragana của thể ~ます
-  dictionary       String   // Thể từ điển (~る)
-  nai              String   // Thể phủ định (~ない)
-  te               String   // Thể Te (~て)
-  ta               String   // Thể quá khứ (~た)
-  potential        String?  // Thể khả năng (có thể là "—" nên để nullable)
-  volitional       String?  // Thể ý chí (~おう/よう)
-  imperative       String?  // Thể mệnh lệnh
-  prohibitive      String?  // Thể cấm chỉ
-  conditional      String?  // Thể điều kiện (~ば)
-  passive          String?  // Thể bị động
-  causative        String?  // Thể sai khiến
-  causativePassive String?  // Thể sai khiến bị động
-  meaning          String   // Nghĩa tiếng Việt
-  particle         String?  // Trợ từ đi kèm
+  level            String // N5, N4
+  lesson           String // Bài 4, Bài 5...
+  group            Int // 1, 2, 3
+  masu             String // Thể lịch sự (~ます)
+  reading          String // Cách đọc Hiragana của thể ~ます
+  dictionary       String // Thể từ điển (~る)
+  nai              String // Thể phủ định (~ない)
+  te               String // Thể Te (~て)
+  ta               String // Thể quá khứ (~た)
+  potential        String? // Thể khả năng (có thể là "—" nên để nullable)
+  volitional       String? // Thể ý chí (~おう/よう)
+  imperative       String? // Thể mệnh lệnh
+  prohibitive      String? // Thể cấm chỉ
+  conditional      String? // Thể điều kiện (~ば)
+  passive          String? // Thể bị động
+  causative        String? // Thể sai khiến
+  causativePassive String? // Thể sai khiến bị động
+  meaning          String // Nghĩa tiếng Việt
+  particle         String? // Trợ từ đi kèm
   createdAt        DateTime @default(now())
 
   @@index([level])
@@ -36,17 +36,17 @@ model Verb {
 
 model Vocabulary {
   id             Int      @id @default(autoincrement())
-  level          String   // N5, N4
-  lesson         Int      // 1 -> 50
-  topic          String   // Chủ đề bài học (VD: "Bài 1: Giới thiệu bản thân")
-  word           String   // Từ vựng (Kanji / Kana)
-  reading        String   // Cách đọc (Hiragana / Katakana)
-  hanViet        String?  // Âm Hán Việt
-  partOfSpeech   String?  // Từ loại (Danh từ, Động từ, Tính từ...)
-  meaning        String   // Nghĩa tiếng Việt
-  exampleJp      String?  // Câu ví dụ tiếng Nhật
-  exampleReading String?  // Cách đọc Hiragana câu ví dụ (tùy chọn)
-  exampleMeaning String?  // Nghĩa tiếng Việt câu ví dụ
+  level          String // N5, N4
+  lesson         Int // 1 -> 50
+  topic          String // Chủ đề bài học (VD: "Bài 1: Giới thiệu bản thân")
+  word           String // Từ vựng (Kanji / Kana)
+  reading        String // Cách đọc (Hiragana / Katakana)
+  hanViet        String? // Âm Hán Việt
+  partOfSpeech   String? // Từ loại (Danh từ, Động từ, Tính từ...)
+  meaning        String // Nghĩa tiếng Việt
+  exampleJp      String? // Câu ví dụ tiếng Nhật
+  exampleReading String? // Cách đọc Hiragana câu ví dụ (tùy chọn)
+  exampleMeaning String? // Nghĩa tiếng Việt câu ví dụ
   createdAt      DateTime @default(now())
 
   savedVocabularies SavedVocabulary[]
@@ -64,21 +64,21 @@ enum GrammarExerciseType {
 }
 
 model GrammarPoint {
-  id           Int      @id @default(autoincrement())
-  lesson       Int
-  level        String   // "N5" | "N4"
-  order        Int
-  pattern      String
-  meaning      String
-  formula      String?
-  explanation  String?  @db.Text
-  breakdown    Json?    // [{ col1, col2, col3 }]
-  dialogues    Json?    // [{ jp, vi }]
-  note         String?  @db.Text
-  examples     Json     // [{ jp, vi }]
-  createdAt    DateTime @default(now())
+  id          Int      @id @default(autoincrement())
+  lesson      Int
+  level       String // "N5" | "N4"
+  order       Int
+  pattern     String
+  meaning     String
+  formula     String?
+  explanation String?  @db.Text
+  breakdown   Json? // [{ col1, col2, col3 }]
+  dialogues   Json? // [{ jp, vi }]
+  note        String?  @db.Text
+  examples    Json // [{ jp, vi }]
+  createdAt   DateTime @default(now())
 
-  exercises    GrammarExercise[]
+  exercises GrammarExercise[]
 
   @@index([lesson, order])
 }
@@ -89,13 +89,13 @@ model GrammarExercise {
   grammarPointId  Int?
   type            GrammarExerciseType
   prompt          String              @db.Text
-  tokens          Json?               // string[] cho dạng REORDER
+  tokens          Json? // string[] cho dạng REORDER
   answer          String              @db.Text
-  acceptedAnswers Json?               // string[] các biến thể đúng
+  acceptedAnswers Json? // string[] các biến thể đúng
   explanation     String?             @db.Text
   createdAt       DateTime            @default(now())
 
-  grammarPoint    GrammarPoint?       @relation(fields: [grammarPointId], references: [id], onDelete: SetNull)
+  grammarPoint GrammarPoint? @relation(fields: [grammarPointId], references: [id], onDelete: SetNull)
 
   @@index([lesson, type])
 }
@@ -117,20 +117,21 @@ enum VocabMemoryStatus {
 }
 
 model User {
-  id                Int               @id @default(autoincrement())
-  email             String            @unique
+  id                Int        @id @default(autoincrement())
+  email             String     @unique
   passwordHash      String
   fullName          String
-  role              Role              @default(USER)
-  status            UserStatus        @default(ACTIVE)
+  role              Role       @default(USER)
+  status            UserStatus @default(ACTIVE)
   preferredVoiceUri String?
   lastLoginAt       DateTime?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
   savedVocabularies SavedVocabulary[]
   vocabProgresses   UserVocabProgress[]
   lessonProgress    LessonProgress[]
+  jlptAttempts      JlptAttempt[]
 
   @@index([role, status])
 }
@@ -139,9 +140,9 @@ model SavedVocabulary {
   id           Int               @id @default(autoincrement())
   userId       Int
   vocabularyId Int?
-  vocabKey     String            // ví dụ: "minna_01_001" hoặc `vocab_${id}`
-  level        String            // "N5" | "N4"
-  lesson       Int               // 1 -> 50
+  vocabKey     String // ví dụ: "minna_01_001" hoặc `vocab_${id}`
+  level        String // "N5" | "N4"
+  lesson       Int // 1 -> 50
   word         String
   reading      String
   meaning      String
@@ -149,8 +150,8 @@ model SavedVocabulary {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @default(now()) @updatedAt
 
-  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vocabulary   Vocabulary?       @relation(fields: [vocabularyId], references: [id], onDelete: SetNull)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary? @relation(fields: [vocabularyId], references: [id], onDelete: SetNull)
 
   @@unique([userId, vocabKey])
   @@index([userId, level])
@@ -161,13 +162,13 @@ model UserVocabProgress {
   id           Int               @id @default(autoincrement())
   userId       Int
   vocabularyId Int
-  level        String            // "N5" | "N4"
-  lesson       Int               // 1 -> 50
+  level        String // "N5" | "N4"
+  lesson       Int // 1 -> 50
   status       VocabMemoryStatus @default(UNLEARNED)
   updatedAt    DateTime          @updatedAt
 
-  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vocabulary   Vocabulary        @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
 
   @@unique([userId, vocabularyId])
   @@index([userId, level, lesson])
@@ -176,16 +177,176 @@ model UserVocabProgress {
 model LessonProgress {
   id             Int      @id @default(autoincrement())
   userId         Int
-  level          String   // "N5" | "N4"
-  lesson         Int      // 1 -> 50
+  level          String // "N5" | "N4"
+  lesson         Int // 1 -> 50
   completedWords Int      @default(0)
   totalWords     Int      @default(0)
   progressPct    Decimal  @default(0.00) @db.Decimal(5, 2)
   isCompleted    Boolean  @default(false)
   updatedAt      DateTime @updatedAt
 
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, level, lesson])
   @@index([userId, level])
+}
+
+enum JlptLevel {
+  N5
+  N4
+  N3
+  N2
+  N1
+}
+
+enum JlptSectionKey {
+  vocab
+  grammar
+  reading
+  grammar_reading
+  language_reading
+  listening
+}
+
+enum JlptScoringGroup {
+  language
+  reading
+  listening
+}
+
+enum JlptAttemptStatus {
+  in_progress
+  submitted
+  expired
+}
+
+model JlptExam {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique @db.VarChar(32)
+  level          JlptLevel
+  title          String    @db.VarChar(200)
+  description    String?   @db.Text
+  totalScore     Int       @default(180) @map("total_score")
+  passTotalScore Int       @default(90) @map("pass_total_score")
+  isPublished    Boolean   @default(false) @map("is_published")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  sections JlptSection[]
+  attempts JlptAttempt[]
+
+  @@index([level, isPublished], map: "idx_exams_level_pub")
+  @@map("jlpt_exams")
+}
+
+model JlptSection {
+  id              Int              @id @default(autoincrement())
+  examId          Int              @map("exam_id")
+  sectionKey      JlptSectionKey   @map("section_key")
+  scoringGroup    JlptScoringGroup @map("scoring_group")
+  title           String           @db.VarChar(120)
+  durationSeconds Int              @map("duration_seconds")
+  orderIndex      Int              @default(1) @map("order_index")
+
+  exam    JlptExam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  mondais JlptMondai[]
+
+  @@unique([examId, orderIndex], map: "uq_exam_section_order")
+  @@map("jlpt_sections")
+}
+
+model JlptMondai {
+  id          Int     @id @default(autoincrement())
+  sectionId   Int     @map("section_id")
+  mondaiCode  String  @map("mondai_code") @db.VarChar(40)
+  title       String  @db.VarChar(160)
+  instruction String? @db.Text
+  orderIndex  Int     @default(1) @map("order_index")
+
+  section   JlptSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  stimuli   JlptStimulusGroup[]
+  questions JlptQuestion[]
+
+  @@unique([sectionId, orderIndex], map: "uq_section_mondai_order")
+  @@map("jlpt_mondais")
+}
+
+model JlptStimulusGroup {
+  id           Int     @id @default(autoincrement())
+  mondaiId     Int     @map("mondai_id")
+  title        String? @db.VarChar(160)
+  passageText  String? @map("passage_text") @db.MediumText
+  passageTextB String? @map("passage_text_b") @db.MediumText
+  audioUrl     String? @map("audio_url") @db.VarChar(500)
+  imageUrl     String? @map("image_url") @db.VarChar(500)
+  transcript   String? @db.MediumText
+  orderIndex   Int     @default(1) @map("order_index")
+
+  mondai    JlptMondai     @relation(fields: [mondaiId], references: [id], onDelete: Cascade)
+  questions JlptQuestion[]
+
+  @@index([mondaiId, orderIndex], map: "idx_stimuli_mondai")
+  @@map("jlpt_stimulus_groups")
+}
+
+model JlptQuestion {
+  id              Int     @id @default(autoincrement())
+  mondaiId        Int     @map("mondai_id")
+  stimulusGroupId Int?    @map("stimulus_group_id")
+  questionNumber  Int     @map("question_number")
+  prompt          String  @db.Text
+  option1         String  @map("option_1") @db.VarChar(500)
+  option2         String  @map("option_2") @db.VarChar(500)
+  option3         String  @map("option_3") @db.VarChar(500)
+  option4         String  @map("option_4") @db.VarChar(500)
+  correctIndex    Int     @map("correct_index") @db.UnsignedTinyInt
+  points          Decimal @default(1.00) @db.Decimal(5, 2)
+  explanation     String? @db.Text
+
+  mondai        JlptMondai          @relation(fields: [mondaiId], references: [id], onDelete: Cascade)
+  stimulusGroup JlptStimulusGroup?  @relation(fields: [stimulusGroupId], references: [id], onDelete: SetNull)
+  answers       JlptAttemptAnswer[]
+
+  @@unique([mondaiId, questionNumber], map: "uq_mondai_qnum")
+  @@map("jlpt_questions")
+}
+
+model JlptAttempt {
+  id                       Int               @id @default(autoincrement())
+  examId                   Int               @map("exam_id")
+  userId                   Int               @map("user_id")
+  status                   JlptAttemptStatus @default(in_progress)
+  startedAt                DateTime          @default(now()) @map("started_at")
+  submittedAt              DateTime?         @map("submitted_at")
+  updatedAt                DateTime          @updatedAt @map("updated_at")
+  durationRemainingSeconds Int?              @map("duration_remaining_seconds")
+  scoreLanguage            Decimal?          @map("score_language") @db.Decimal(5, 2)
+  scoreReading             Decimal?          @map("score_reading") @db.Decimal(5, 2)
+  scoreListening           Decimal?          @map("score_listening") @db.Decimal(5, 2)
+  totalScore               Decimal?          @map("total_score") @db.Decimal(5, 2)
+  isPassed                 Boolean?          @map("is_passed")
+
+  exam    JlptExam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers JlptAttemptAnswer[]
+
+  @@index([userId, examId, status], map: "idx_attempts_user_exam")
+  @@map("jlpt_attempts")
+}
+
+model JlptAttemptAnswer {
+  id               Int      @id @default(autoincrement())
+  attemptId        Int      @map("attempt_id")
+  questionId       Int      @map("question_id")
+  selectedIndex    Int?     @map("selected_index") @db.UnsignedTinyInt
+  isCorrect        Boolean? @map("is_correct")
+  isFlagged        Boolean  @default(false) @map("is_flagged")
+  timeSpentSeconds Int?     @map("time_spent_seconds")
+  answeredAt       DateTime @default(now()) @map("answered_at")
+
+  attempt  JlptAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question JlptQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId], map: "uq_attempt_question")
+  @@map("jlpt_attempt_answers")
 }
