@@ -2,42 +2,16 @@ import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
-import type { CorsOptions } from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { env } from "./config/env";
+import { createCorsOptions } from "./config/cors";
 import { swaggerSpec } from "./config/swagger";
 import apiRouter from "./routes/index.router";
 
 const app = express();
 const PORT = env.PORT || 8080;
-
-const rawOrigins = [
-  ...(process.env.CORS_ORIGIN || "").split(","),
-  ...(process.env.CORS_ORIGIN || "").split(","),
-  ...(process.env.NODE_ENV !== "production" &&
-  process.env.NODE_ENV !== "production"
-    ? ["http://localhost:3000", "http://127.0.0.1:3000"]
-    : []),
-];
-
-const allowedOrigins = new Set(
-  rawOrigins.map((origin) => origin.trim()).filter(Boolean),
-);
-
-const corsOptions: CorsOptions = {
-  origin: (origin, callback) => {
-    // Cho phép request không có Origin (curl, Postman, healthcheck) hoặc nằm trong whitelist
-    if (!origin || allowedOrigins.has(origin)) {
-      callback(null, true);
-      return;
-    }
-    callback(new Error(`Origin ${origin} không được phép bởi CORS`));
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
-};
+const corsOptions = createCorsOptions();
 
 app.use(
   helmet({
