@@ -11,12 +11,8 @@ export interface AuthUser {
   role: Role;
 }
 
-declare global {
-  namespace Express {
-    interface Request {
-      user?: AuthUser;
-    }
-  }
+export interface AuthRequest extends Request {
+  user?: AuthUser;
 }
 
 interface JwtPayloadCustom {
@@ -61,7 +57,7 @@ export async function requireAuth(
       return res.status(403).json({ message: "Tài khoản đã bị khóa." });
     }
 
-    req.user = {
+    (req as AuthRequest).user = {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
@@ -77,7 +73,8 @@ export async function requireAuth(
 
 export function requireRole(...roles: Role[]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    const authReq = req as AuthRequest;
+    if (!authReq.user || !roles.includes(authReq.user.role)) {
       return res.status(403).json({ message: "Bạn không có quyền truy cập." });
     }
     return next();

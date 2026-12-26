@@ -90,12 +90,62 @@ export class JlptHttpError extends Error {
   }
 }
 
-export interface UpdateJlptExamInput {
-  code?: string;
-  level?: JlptLevel;
-  title?: string;
-  description?: string | null;
-  totalScore?: number;
-  passTotalScore?: number;
+export type UpdateJlptExamInput = Partial<CreateJlptExamInput> & {
   isPublished?: boolean;
+};
+
+export interface UpdateJlptSectionInput {
+  title?: string;
+  durationSeconds?: number;
+  orderIndex?: number;
+}
+
+export interface CreateJlptMondaiInput {
+  mondaiCode: string;
+  title: string;
+  instruction?: string | null;
+  orderIndex?: number;
+}
+
+export interface UpdateJlptMondaiInput {
+  mondaiCode?: string;
+  title?: string;
+  instruction?: string | null;
+  orderIndex?: number;
+}
+
+export interface JlptStimulusInput {
+  title?: string | null;
+  passageText?: string | null;
+  passageTextB?: string | null;
+  audioUrl?: string | null;
+  imageUrl?: string | null;
+  transcript?: string | null;
+  orderIndex?: number;
+}
+
+export interface CreateJlptQuestionInput {
+  stimulusGroupId?: number | null;
+  questionNumber: number;
+  prompt: string;
+  option1: string;
+  option2: string;
+  option3: string;
+  option4: string;
+  correctIndex: number;
+  points?: number;
+  explanation?: string | null;
+}
+
+export interface UpdateJlptQuestionInput {
+  stimulusGroupId?: number | null;
+  questionNumber?: number;
+  prompt?: string;
+  option1?: string;
+  option2?: string;
+  option3?: string;
+  option4?: string;
+  correctIndex?: number;
+  points?: number;
+  explanation?: string | null;
 }

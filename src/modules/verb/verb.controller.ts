@@ -20,7 +20,7 @@ export const getPracticeQuestions = async (req: Request, res: Response) => {
     });
 
     res.json({ success: true, data });
-  } catch (error) {
+  } catch {
     res
       .status(500)
       .json({ success: false, message: "Lỗi khi lấy danh sách động từ" });
